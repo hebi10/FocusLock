@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.haebi.focuslock.R
 import com.haebi.focuslock.data.AppUsage
-import com.haebi.focuslock.data.DemoData
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

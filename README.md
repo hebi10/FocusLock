@@ -47,7 +47,7 @@
 ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
-# FocusLock — 001 전체기능 및 화면 설계
+# FocusLock — 001 초기 프로토타입 이력
 
 Android 네이티브 UI 프로토타입 (`0.1.0-ui`). **앱 전체 기능이 완성된 릴리스가 아닙니다.**
 
@@ -57,7 +57,7 @@ Android 네이티브 UI 프로토타입 (`0.1.0-ui`). **앱 전체 기능이 완
 
 - Kotlin + Jetpack Compose + Material 3
 - `app/src/main/java/com/haebi/focuslock/ui/` — 화면·내비게이션·디자인 시스템
-- `app/src/main/java/com/haebi/focuslock/data/DemoData.kt` — 디자인 검증용 예시 통계
+- `app/src/main/java/com/haebi/focuslock/data/UsageRepository.kt` — Android가 제공하는 앱별 사용 통계 조회
 - `app/src/main/res/drawable-nodpi/garden_illustration.png` — 생성된 온보딩 시안에서 분리한 그림
 - [Google Drive 디자인 시안](https://drive.google.com/drive/folders/1Y30NtM4eK-kQuQCa5hF8SPRX4bCSyrUa) — 화면 이미지 10개 (GitHub에는 용량 절감을 위해 중복 저장하지 않음)
 - `docs/SCREEN_MAP.md` — 화면↔구현 매핑·디자인 분석
@@ -103,9 +103,9 @@ Windows PowerShell에서는 Android SDK/JDK를 준비한 뒤 다음 명령을 �
 6. `설정 → 화면 → 다크` 선택 후 레이아웃/텍스트 대비를 확인합니다.
 7. 태블릿/폴더블에서 사용 분석과 정원의 2열 레이아웃을 확인합니다.
 
-## 작동 범위 및 제한
+## 초기 프로토타입의 작동 범위 및 제한
 
-- 모든 화면 수치와 앱 목록은 **UI 시연용 샘플**입니다. 실제 설치된 앱 정보를 수집하지 않습니다.
+- 초기 UI는 시연용 수치와 앱 목록을 사용했습니다. 현재 앱은 사용 정보 접근을 허용한 기기에서 Android가 제공하는 실제 기록을 조회합니다.
 - 사용 정보 접근 권한 설정으로 이동하고 현재 권한 허용 여부는 확인할 수 있습니다.
 - Android 앱별 배터리·CPU·RAM 소비량은 일반 앱에서 정확히 제공받을 수 없습니다. 앱 상세에는 시스템 설정 진입과 패턴 기반 설명만 제공합니다.
 - `GoalSheet`, 집중 타이머, 온보딩, 테마 전환 등은 UI 상호작용을 시연합니다. 앱 사용 통계·실제 알림·보상 영구 저장·자동 차단은 미구현입니다.
