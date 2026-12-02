@@ -54,6 +54,9 @@ class FocusPersistenceQaTest {
             assertEquals(600, first?.session?.elapsedSeconds)
             assertNotNull(first?.reward)
             assertEquals(first?.reward, second?.reward)
+            assertEquals(true, first?.newlyFinished)
+            assertEquals(false, second?.newlyFinished)
+            assertEquals(false, store.finish(session.id, onlyIfDue = true)?.newlyFinished)
             assertEquals(30, store.totalExperience())
             assertEquals(20, store.totalPoints())
             assertEquals(1, store.report().last7.completedCount)
@@ -125,6 +128,12 @@ class FocusPersistenceQaTest {
 
             clock.monotonic += 12_000L
             clock.wall += 12_000L
+            assertEquals(FocusSessionStatus.PAUSED, store.togglePause(first.id)?.status)
+            clock.monotonic += 25 * 60_000L
+            clock.wall += 25 * 60_000L
+            assertEquals(null, store.finish(first.id, onlyIfDue = true))
+            assertEquals(FocusSessionStatus.RUNNING, store.togglePause(first.id)?.status)
+            assertEquals(null, store.finish(first.id, onlyIfDue = true))
             val stopped = store.finish(first.id)
             assertEquals(FocusSessionStatus.STOPPED, stopped?.session?.status)
             assertEquals(12, stopped?.session?.elapsedSeconds)

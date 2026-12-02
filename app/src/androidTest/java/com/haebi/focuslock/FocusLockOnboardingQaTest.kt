@@ -7,6 +7,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import com.haebi.focuslock.data.UsageLoadState
+import com.haebi.focuslock.data.UsageRepository
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,9 +58,7 @@ class FocusLockOnboardingQaTest {
             tap("시작하기")
             assertTrue(visible("사용 정보 접근 미허용"))
             tap("나중에")
-            assertTrue(visible("관리할 앱 선택"))
-            assertTrue(visible("FocusLock 시작"))
-            tap("나중에 설정")
+            assertTrue("Skipping permissions should open Home directly", visible("오늘의 FocusLock"))
             assertTrue(context.getSharedPreferences("focuslock_ui_prototype", 0)
                 .getBoolean("onboarding_completed", false))
             assertTrue(
@@ -82,6 +82,20 @@ class FocusLockOnboardingQaTest {
                 visible("사용 정보 접근 허용됨"))
             tap("목표 설정으로")
             assertTrue(visible("관리할 앱 선택"))
+            assertTrue("App search should be reachable for apps observed by Android",
+                visibleAfterScroll("다른 앱 찾기"))
+            tap("다른 앱 찾기")
+            val search = device.wait(Until.findObject(By.res("onboarding-app-search")), 8000L)
+            requireNotNull(search) { "Onboarding app search input did not open" }
+                .setText("not-an-observed-app")
+            assertTrue(visibleAfterScroll("일치하는 앱이 없습니다."))
+            val usage = UsageRepository(context).load() as? UsageLoadState.Ready
+            val settings = requireNotNull(usage?.snapshot?.last7?.apps?.firstOrNull {
+                it.id == "com.android.settings"
+            }) { "Android Settings usage was not observed after the permission screen" }
+            requireNotNull(device.wait(Until.findObject(By.res("onboarding-app-search")), 8000L)).setText(settings.name)
+            assertTrue("An observed Android Settings record should be found by its actual label",
+                device.wait(Until.hasObject(By.res("onboarding-app-${settings.id}")), 8000L))
             tap("FocusLock 시작")
             assertTrue(
                 "Optional focus start must remain reachable on the redesigned home",
