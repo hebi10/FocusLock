@@ -16,6 +16,9 @@
         android:theme="@style/Theme.FocusLock"
         android:usesCleartextTraffic="false"
         android:supportsRtl="true">
+        <receiver
+            android:name=".data.FocusCompletionReceiver"
+            android:exported="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

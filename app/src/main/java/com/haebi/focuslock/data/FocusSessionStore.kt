@@ -29,7 +29,11 @@ object FocusRewardRules {
 }
 
 data class FocusRestore(val session: FocusSessionEntity?, val pausedByRestart: Boolean = false)
-data class FocusFinish(val session: FocusSessionEntity, val reward: FocusRewardEntity?)
+data class FocusFinish(
+    val session: FocusSessionEntity,
+    val reward: FocusRewardEntity?,
+    val newlyFinished: Boolean
+)
 
 data class FocusReport(val completedCount: Int = 0, val completedSeconds: Int = 0, val experience: Int = 0) {
     val minutes: Int get() = completedSeconds / 60
@@ -137,7 +141,7 @@ class FocusSessionStore(
     suspend fun finish(id: String, onlyIfDue: Boolean = false): FocusFinish? = database.withTransaction {
         val original = dao.sessionById(id) ?: return@withTransaction null
         if (original.status == FocusSessionStatus.COMPLETED || original.status == FocusSessionStatus.STOPPED)
-            return@withTransaction FocusFinish(original, dao.rewardBySession(id))
+            return@withTransaction FocusFinish(original, dao.rewardBySession(id), newlyFinished = false)
         val now = clock.monotonicMillis()
         val boot = clock.bootCount()
         val seconds = elapsed(original, now, boot)
@@ -154,7 +158,7 @@ class FocusSessionStore(
         )
         dao.updateSession(result)
         if (earned) dao.insertReward(FocusRewardEntity(id, finishedAt, 30, 20))
-        FocusFinish(result, dao.rewardBySession(id))
+        FocusFinish(result, dao.rewardBySession(id), newlyFinished = true)
     }
 
     internal suspend fun metrics(): FocusMetrics = database.withTransaction {

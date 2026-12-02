@@ -307,7 +307,7 @@ fun AnalysisAppList(
             if (index < list.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
         Text(
-            "분석에서 제외한 앱도 총 사용 시간에는 포함됩니다.",
+            "목록에서 숨긴 앱도 총 사용 시간에는 포함됩니다.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

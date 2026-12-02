@@ -27,5 +27,12 @@ internal object FocusTiming {
     fun remainingSeconds(durationMinutes: Int, millis: Long): Int =
         if (durationMinutes <= 0) 0 else (durationMinutes * 60 - seconds(millis)).coerceAtLeast(0)
 
+    fun completionDeadlineMillis(session: FocusSessionEntity): Long? {
+        if (session.status != FocusSessionStatus.RUNNING || session.durationMinutes <= 0) return null
+        val remaining = (session.durationMinutes * 60L - session.elapsedSeconds.coerceAtLeast(0))
+            .coerceAtLeast(0L)
+        return session.checkpointElapsedRealtime + remaining * SECOND
+    }
+
     fun nextTickDelay(millis: Long): Long = SECOND - millis.coerceAtLeast(0L) % SECOND
 }
