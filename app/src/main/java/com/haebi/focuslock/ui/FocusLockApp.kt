@@ -1,5 +1,7 @@
 package com.haebi.focuslock.ui
 
+import com.haebi.focuslock.update.PlayUpdateDialog
+
 import android.os.SystemClock
 import android.Manifest
 import android.os.Build
@@ -401,6 +403,14 @@ fun FocusLockApp(goalAlertTarget: String? = null, onGoalAlertHandled: () -> Unit
     val nightFocus = onboarding < 0 && (focusPhase == "running" ||
         (focusPhase == "setup" && restoredMainTab(tab) == MainTab.FOCUS && !focusGardenOpen && detail.isEmpty()))
     FocusLockTheme(theme, nightFocus = nightFocus) {
+        PlayUpdateDialog {
+            onboarding < 0 && focusRestored && goalAlertTarget == null &&
+                restoredMainTab(tab) == MainTab.HOME && detail.isEmpty() && !focusGardenOpen &&
+                goalSheetId.isEmpty() && selectedGardenItemId.isEmpty() && !showInfo && !stopConfirm &&
+                focusPhase == "setup" && focusSessionId == null && !dataBusy &&
+                !startInProgress && !pauseInProgress && !finishInProgress &&
+                usageState != UsageLoadState.Loading
+        }
         val immersive = onboarding >= 0 || focusPhase == "running" || focusPhase == "result"
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
