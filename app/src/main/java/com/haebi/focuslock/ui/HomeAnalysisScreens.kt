@@ -92,7 +92,8 @@ fun HomeScreen(
                     Text("오늘 사용 시간", style = MaterialTheme.typography.labelLarge)
                 }
                 Text(
-                    if (snapshot.today.apps.isEmpty()) "기록 미확인" else UsageFormat.minutesLabel(snapshot.today.totalMinutes),
+                    if (snapshot.today.apps.isEmpty()) "기록 미확인" else
+                        UsageFormat.usageTimeLabel(snapshot.today.totalMinutes, snapshot.today.totalForegroundMillis),
                     style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.Bold,
                 )
@@ -125,13 +126,13 @@ fun HomeScreen(
                     SectionTitle("많이 사용한 앱", "전체 보기", onAnalysis)
                     if (visibleApps.isEmpty()) {
                         Text(
-                            "표시할 앱이 없습니다. 제외 설정은 사용 분석에서 확인할 수 있습니다.",
+                            "표시할 앱이 없습니다. 설정의 숨긴 앱 관리에서 복원할 수 있습니다.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     visibleApps.take(3).forEachIndexed { index, app ->
-                        ReferenceRankRow(app, snapshot.today.totalMinutes) { onApp(app) }
+                        ReferenceRankRow(app, snapshot.today.totalForegroundMillis) { onApp(app) }
                         val goal = goals[app.id]
                         if (goal != null && goal > 0) {
                             Column(

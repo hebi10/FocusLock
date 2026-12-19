@@ -18,8 +18,14 @@ import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.material.icons.outlined.Yard
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -43,7 +49,7 @@ private fun OnboardingLayout(
     body: @Composable ColumnScope.() -> Unit
 ) {
     val isIntro = step == 1
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier.widthIn(max = 600.dp).fillMaxSize()
                 .padding(horizontal = FocusSpacing.md, vertical = FocusSpacing.sm)
@@ -183,7 +189,8 @@ fun OnboardingIntro(onNext: () -> Unit, onExplore: () -> Unit) {
 fun OnboardingPermission(
     permissionGranted: Boolean,
     onOpenSettings: () -> Unit,
-    onNext: () -> Unit
+    onNext: () -> Unit,
+    onSkip: () -> Unit
 ) {
     OnboardingLayout(
         step = 2,
@@ -192,7 +199,7 @@ fun OnboardingPermission(
         primaryLabel = if (permissionGranted) "목표 설정으로" else "권한 설정 열기",
         onPrimary = if (permissionGranted) onNext else onOpenSettings,
         secondaryLabel = "나중에",
-        onSecondary = onNext
+        onSecondary = onSkip
     ) {
         FocusCard {
             OnboardingFeature(
@@ -218,6 +225,7 @@ fun OnboardingPermission(
 @Composable
 fun OnboardingGoal(
     apps: List<AppUsage>,
+    searchApps: List<AppUsage>,
     goals: Map<String, Int>,
     usageState: UsageLoadState,
     sourceLabel: String,
@@ -226,6 +234,9 @@ fun OnboardingGoal(
     onRefresh: () -> Unit,
     onFinish: () -> Unit
 ) {
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val focusManager = LocalFocusManager.current
     OnboardingLayout(
         step = 3,
         title = OnboardingCopyPolicy.goalTitle,
@@ -262,18 +273,46 @@ fun OnboardingGoal(
                             Text("다시 확인")
                         }
                     } else {
-                        Text(sourceLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        apps.take(5).forEach { app ->
+                        if (searchOpen) {
+                            OutlinedTextField(
+                                value = query,
+                                onValueChange = { query = it },
+                                label = { Text("최근 7일 앱 이름 검색") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().testTag("onboarding-app-search")
+                            )
+                        } else {
+                            TextButton(
+                                onClick = { searchOpen = true },
+                                modifier = Modifier.heightIn(min = FocusSpacing.minTouchTarget)
+                            ) { Text("다른 앱 찾기") }
+                        }
+                        val searching = searchOpen && query.isNotBlank()
+                        val options = if (searching) {
+                            remember(searchApps, query) {
+                                AnalysisModels.visibleApps(searchApps, emptyMap(), "전체", query, "이름")
+                            }
+                        } else {
+                            Text(sourceLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            apps.take(5)
+                        }
+                        if (options.isEmpty()) {
+                            Text("일치하는 앱이 없습니다.", style = MaterialTheme.typography.bodyMedium)
+                        }
+                        options.forEach { app ->
                             val savedGoal = goals[app.id]
                             Row(
-                                Modifier.fillMaxWidth().heightIn(min = FocusSpacing.minTouchTarget),
+                                Modifier.fillMaxWidth().heightIn(min = FocusSpacing.minTouchTarget).testTag("onboarding-app-${app.id}"),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(FocusSpacing.sm)
                             ) {
                                 AppSymbol(app)
                                 Text(app.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 TextButton(
-                                    onClick = { onSetGoal(app) },
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        onSetGoal(app)
+                                    },
                                     modifier = Modifier.heightIn(min = FocusSpacing.minTouchTarget)
                                 ) {
                                     Text(if (savedGoal == null) "목표 설정" else UsageFormat.minutesLabel(savedGoal))

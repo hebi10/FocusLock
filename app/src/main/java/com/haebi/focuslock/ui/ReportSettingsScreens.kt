@@ -59,7 +59,18 @@ internal fun ReportScreen(state: UsageLoadState, excluded: Map<String, Boolean>,
             val selected = snapshot.window(period)
             val visibleApps = selected.apps.filter { excluded[it.id] != true }
             FocusCard(contentPadding = 12.dp, contentSpacing = 6.dp) {
-                Metric(if (selected.apps.isEmpty()) "기록 미확인" else UsageFormat.minutesLabel(selected.totalMinutes), "최근 ${period} 총 사용 시간")
+                Metric(
+                    if (selected.apps.isEmpty()) "기록 미확인" else
+                        UsageFormat.usageTimeLabel(selected.totalMinutes, selected.totalForegroundMillis),
+                    "최근 ${period} 총 사용 시간"
+                )
+                snapshot.coverage?.let { coverage ->
+                    Text(
+                        coverage.description(selected.startDate, selected.endDate),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 ReferenceMeasurementNote(UsageComparisonPolicy.summary(snapshot, period),
                     UsageComparisonPolicy.partialTodayNotice + "\n" + UsageComparisonPolicy.foregroundNotice,
                     "reference-report-note")
@@ -172,7 +183,15 @@ private fun InfoPairReport(label: String, value: String) {
 }
 
 @Composable
-fun SettingsScreen(theme: String, onTheme: (String) -> Unit, onPermissions: () -> Unit, onInfo: () -> Unit, onGoals: () -> Unit = {}, onLocalData: () -> Unit = {}) {
+fun SettingsScreen(
+    theme: String,
+    onTheme: (String) -> Unit,
+    onPermissions: () -> Unit,
+    onInfo: () -> Unit,
+    onGoals: () -> Unit = {},
+    onLocalData: () -> Unit = {},
+    onHiddenApps: () -> Unit
+) {
     AdaptiveScrollColumn {
         PageTitle("설정")
         FocusCard(contentPadding = 12.dp, containerColor = MaterialTheme.colorScheme.primaryContainer, contentSpacing = 6.dp) {
@@ -204,6 +223,8 @@ fun SettingsScreen(theme: String, onTheme: (String) -> Unit, onPermissions: () -
         }
         FocusCard(contentPadding = 12.dp, contentSpacing = 4.dp) {
             SettingRow("데이터 관리", "로컬 기록 JSON 내보내기 및 종류별 삭제", icon = Icons.Outlined.Storage, onClick = onLocalData)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SettingRow("숨긴 앱 관리", "목록에서 숨긴 앱을 다시 표시합니다.", onClick = onHiddenApps)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SettingRow("현재 구현 범위", "사용 통계·목표 알림·집중 기록·정원 관리", icon = Icons.Outlined.Info, onClick = onInfo)
         }

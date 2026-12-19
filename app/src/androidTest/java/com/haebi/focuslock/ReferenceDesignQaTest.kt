@@ -51,6 +51,8 @@ class ReferenceDesignQaTest {
                 requireNotNull(device.findObject(By.res("reference-home-note"))).click()
                 capture("ANALYSIS", "사용 분석", "02-analysis", "총 사용 시간")
                 capture("REPORT", "리포트", "03-report", "최근 7일 총 사용 시간")
+                assertTrue("Report must show how many days Android reported",
+                    device.hasObject(By.textStartsWith("선택 기간 7일 중 사용 기록이 확인된 날")))
                 capture("FOCUS", "집중", "04-focus", "집중 시작")
                 capture("SETTINGS", "설정", "05-settings", "사용 정보·알림 권한 관리")
             }

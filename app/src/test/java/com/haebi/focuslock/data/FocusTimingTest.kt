@@ -41,6 +41,22 @@ class FocusTimingTest {
         assertEquals(1000L, FocusTiming.nextTickDelay(persisted))
     }
 
+    @Test fun completionDeadlineStaysFixedUntilPauseAndResume() {
+        val running = FocusSessionEntity("session", 0, durationMinutes = 10,
+            checkpointElapsedRealtime = 10_000L, bootCount = 5)
+        val checkpointed = running.copy(elapsedSeconds = 59, checkpointElapsedRealtime = 69_000L)
+        val paused = checkpointed.copy(status = FocusSessionStatus.PAUSED)
+        val resumed = paused.copy(status = FocusSessionStatus.RUNNING, checkpointElapsedRealtime = 99_000L)
+
+        assertEquals(610_000L, FocusTiming.completionDeadlineMillis(running))
+        assertEquals(610_000L, FocusTiming.completionDeadlineMillis(checkpointed))
+        assertEquals(null, FocusTiming.completionDeadlineMillis(paused))
+        assertEquals(640_000L, FocusTiming.completionDeadlineMillis(resumed))
+        assertEquals(null, FocusTiming.completionDeadlineMillis(running.copy(durationMinutes = 0)))
+        assertEquals(null, FocusTiming.completionDeadlineMillis(running.copy(status = FocusSessionStatus.COMPLETED)))
+        assertEquals(null, FocusTiming.completionDeadlineMillis(running.copy(status = FocusSessionStatus.STOPPED)))
+    }
+
     @Test fun freeFocusAndClockRollbackDoNotOverflow() {
         assertEquals(240_125L, FocusTiming.elapsedMillis(240, 500L, 625L, 0))
         assertEquals(240_000L, FocusTiming.elapsedMillis(240, 500L, 400L, 0))

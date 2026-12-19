@@ -117,9 +117,20 @@ class LocalDataQaTest {
 
     @Test fun dataScreenHasExportAndCancellableDeletion() {
         val prefs = context.getSharedPreferences("focuslock_ui_prototype", 0)
-        val completed = prefs.getBoolean("onboarding_completed", false)
-        prefs.edit().putBoolean("onboarding_completed", true).commit()
+        val onboardingKey = "onboarding_completed"
+        val completed = prefs.all[onboardingKey] as? Boolean
+        val testPackage = "com.example.focuslock.qa" + java.util.UUID.randomUUID().toString().take(8)
+        val removedApp = "$testPackage.removed"
+        val savedNameApp = "$testPackage.named"
+        val visibleApp = "$testPackage.visible"
+        val savedName = "FocusLock QA removed app"
         try {
+            assertTrue(prefs.edit().putBoolean(onboardingKey, true)
+                .putBoolean("excluded.$removedApp", true)
+                .putBoolean("excluded.$savedNameApp", true)
+                .putBoolean("excluded.$visibleApp", false)
+                .putString("goal_label.$savedNameApp", savedName)
+                .commit())
             val intent = Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             ActivityScenario.launch<MainActivity>(intent).use {
@@ -146,7 +157,28 @@ class LocalDataQaTest {
                     listOf(By.text("집중 기록 및 보상을 삭제할까요?"), By.text("취소"), By.text("삭제")))
                 findText("취소").click()
                 assertTrue(device.wait(Until.gone(By.text("집중 기록 및 보상을 삭제할까요?")), 5_000L))
+
+                device.pressBack()
+                findText("숨긴 앱 관리").click()
+                assertTrue(device.wait(Until.hasObject(By.text("숨긴 앱 관리")), 8_000L))
+                assertEquals("A saved label for a removed app should remain readable",
+                    savedName, findText(savedName).text)
+                assertEquals("A removed app with no saved label should show its package ID",
+                    removedApp, findText(removedApp).text)
+                assertFalse(device.hasObject(By.res("hidden-app-restore-$visibleApp")))
+                val restore = requireNotNull(device.wait(
+                    Until.findObject(By.res("hidden-app-restore-$removedApp")), 8_000L))
+                restore.click()
+                assertTrue(device.wait(Until.gone(By.res("hidden-app-restore-$removedApp")), 5_000L))
+                assertFalse(prefs.getBoolean("excluded.$removedApp", false))
+                assertTrue(prefs.getBoolean("excluded.$savedNameApp", false))
+                assertFalse(prefs.getBoolean("excluded.$visibleApp", true))
             }
-        } finally { prefs.edit().putBoolean("onboarding_completed", completed).apply() }
+        } finally {
+            val editor = prefs.edit().remove("excluded.$removedApp").remove("excluded.$savedNameApp")
+                .remove("excluded.$visibleApp").remove("goal_label.$savedNameApp")
+            if (completed == null) editor.remove(onboardingKey) else editor.putBoolean(onboardingKey, completed)
+            editor.commit()
+        }
     }
 }

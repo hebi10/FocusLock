@@ -109,7 +109,19 @@ class FocusLockScreenQaTest {
             captureScrolledContent("24-onboarding-intro-scroll")
             tapText("시작하기")
             capture("02-onboarding-permission")
-            tapText("나중에")
+            // The goal step follows a granted path. Revoke access before the denied-state captures.
+            tapText("권한 설정 열기")
+            assertTrue("Android usage-access settings did not open",
+                device.wait(Until.hasObject(By.pkg("com.android.settings")), 10000L))
+            device.executeShellCommand("appops set com.haebi.focuslock GET_USAGE_STATS allow")
+            try {
+                device.pressBack()
+                tapText("목표 설정으로")
+            } finally {
+                device.executeShellCommand("appops set com.haebi.focuslock GET_USAGE_STATS ignore")
+            }
+            assertTrue("Goal capture must show the revoked usage permission",
+                device.wait(Until.hasObject(By.textStartsWith("사용 정보 접근 권한이 없어")), 10000L))
             capture("03-onboarding-goal")
             captureScrolledContent("25-onboarding-goal-scroll")
             tapText("FocusLock 시작")

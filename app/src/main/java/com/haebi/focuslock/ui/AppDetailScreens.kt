@@ -217,15 +217,15 @@ fun AppDetailScreen(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("집중 방해 앱", fontWeight = FontWeight.Medium)
-                    Text("집중 중 사용 기록 대상으로 지정 · 자동 차단 없음", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("집중 화면의 방해 앱 목록에 추가", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = isDistraction, onCheckedChange = onDistraction)
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("분석에서 제외", fontWeight = FontWeight.Medium)
-                    Text("앱 목록에서 숨기며 총 사용 시간에는 포함합니다.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("앱 목록에서 숨기기", fontWeight = FontWeight.Medium)
+                    Text("홈·사용 분석·리포트 목록에서 숨깁니다. 총 사용 시간에는 포함되며 설정에서 복원할 수 있습니다.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = isExcluded, onCheckedChange = onExcluded)
             }
