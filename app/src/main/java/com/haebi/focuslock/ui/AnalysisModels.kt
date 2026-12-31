@@ -1,13 +1,20 @@
 package com.haebi.focuslock.ui
 
 import com.haebi.focuslock.data.AppUsage
+import com.haebi.focuslock.data.UsageFormat
 import com.haebi.focuslock.data.UsageSnapshot
 import java.text.Collator
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-data class AnalysisBar(val label: String, val detail: String, val minutes: Int, val observed: Boolean = true) {
-    val valueLabel: String get() = if (observed) com.haebi.focuslock.data.UsageFormat.minutesLabel(minutes) else "기록 미확인"
+data class AnalysisBar(
+    val label: String,
+    val detail: String,
+    val minutes: Int,
+    val observed: Boolean = true,
+    val foregroundMillis: Long = 0L
+) {
+    val valueLabel: String get() = if (observed) UsageFormat.usageTimeLabel(minutes, foregroundMillis) else "기록 미확인"
 }
 
 object AnalysisModels {
@@ -69,7 +76,8 @@ object AnalysisModels {
                     if (period == "7일") date.format(weekday) else date.format(shortDate),
                     date.format(dateDetail),
                     minutes ?: 0,
-                    minutes != null
+                    minutes != null,
+                    snapshot.dailyForegroundMillis[date] ?: 0L
                 )
             }
         }

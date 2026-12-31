@@ -99,7 +99,9 @@ internal fun ReportScreen(state: UsageLoadState, excluded: Map<String, Boolean>,
                     } else BarChart(values, labels, (values.maxOrNull() ?: 1).coerceAtLeast(1), index, observed = recorded.map { it != null })
                     val day = selected.startDate.plusDays(index.toLong())
                     val dateLabel = day.format(DateTimeFormatter.ofPattern("M월 d일", Locale.KOREAN))
-                    val valueLabel = recorded[index]?.let(UsageFormat::minutesLabel) ?: "기록 미확인"
+                    val valueLabel = recorded[index]?.let {
+                        UsageFormat.usageTimeLabel(it, snapshot.dailyForegroundMillis[day] ?: 0L)
+                    } ?: "기록 미확인"
                     Text("$dateLabel · $valueLabel", style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.testTag("report-chart-selected"))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FocusSpacing.xs)) {
