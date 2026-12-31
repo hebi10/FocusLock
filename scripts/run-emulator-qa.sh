@@ -19,18 +19,33 @@ run_case() {
   local log_path="captures/qa-logs/${log_name}.txt"
   echo "::group::${test_name}"
 
-  if ! adb shell am instrument -w -r -e class "${test_name}" -e flfix08_capture true "$@" \
-      com.haebi.focuslock.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tee "${log_path}"; then
-    echo "::error::Instrumentation command failed: ${test_name}"
-    failed=1
-  fi
-  if ! grep -Eq '^OK \([0-9]+ tests?\)' "${log_path}"; then
-    echo "::error::Instrumentation did not report passing tests: ${test_name}"
+  local status=0
+  adb shell am instrument -w -r -e class "${test_name}" -e flfix08_capture true "$@" \
+      com.haebi.focuslock.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tee "${log_path}" || status=$?
+  if ! python3 scripts/qa/verify_instrumentation.py "$test_name" "$log_path" "$status"; then
+    echo "::error::Invalid instrumentation evidence for ${test_name}"
     failed=1
   fi
 
   echo "::endgroup::"
 }
+
+if [[ "${1:-}" == --risk-smoke ]]; then
+  adb shell appops set com.haebi.focuslock GET_USAGE_STATS ignore
+  run_case 'com.haebi.focuslock.FocusLockUsageStateAuditTest#permissionDeniedReallyReturnsPermissionRequired' usage-denied
+  run_case 'com.haebi.focuslock.GoalAlertNavigationQaTest#deniedUsageNeverReturnsAnAlertReading' alert-denied
+  adb shell appops set com.haebi.focuslock GET_USAGE_STATS allow
+  adb shell pm grant com.haebi.focuslock android.permission.POST_NOTIFICATIONS
+  adb shell am start -a android.settings.SETTINGS
+  sleep 50
+  adb shell input keyevent KEYCODE_HOME
+  run_case 'com.haebi.focuslock.FocusLockUsageStateAuditTest#permissionGrantedCapturesRealUsageCoverage' usage-granted
+  run_case 'com.haebi.focuslock.GoalAlertNavigationQaTest#distinctNotificationTargetsAndRealTodayReading' alert-targets
+  run_case 'com.haebi.focuslock.FocusPersistenceQaTest#storedRewardSurvivesDatabaseReopenAndIsNotDuplicated' reward
+  run_case 'com.haebi.focuslock.FocusPersistenceQaTest#rebootPausesSessionAndNeverInventsCompletion' reboot
+  adb pull /sdcard/Android/data/com.haebi.focuslock/files/qa-r00/ captures/
+  exit "$failed"
+fi
 
 adb shell appops set com.haebi.focuslock GET_USAGE_STATS ignore
 run_case 'com.haebi.focuslock.FocusLockUsageStateAuditTest#permissionDeniedReallyReturnsPermissionRequired' ui-r00-usage-denied

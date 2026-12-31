@@ -5,6 +5,10 @@ on:
       - '.github/workflows/play-internal-release.yml'
       - '.github/workflows/ops04-safety.yml'
       - 'scripts/ops04/**'
+      - 'scripts/ops09/**'
+      - '.github/workflows/internal-release-once.yml'
+      - '.github/workflows/release-build.yml'
+      - '.github/workflows/play-internal.yml'
   workflow_dispatch:
 permissions:
   contents: read

@@ -5,7 +5,6 @@ on:
     paths:
       - 'app/src/androidTest/**'
       - 'scripts/qa/ui_r08_matrix.sh'
-      - 'docs/qa/UI-R08.md'
       - '.github/workflows/ui-r08-matrix.yml'
   workflow_dispatch:
 

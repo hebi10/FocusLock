@@ -24,7 +24,7 @@ class Ops04SafetyTests(unittest.TestCase):
             "BATCH_ID": "2026-11-13-fixture",
             "BUILD_RUN_ID": "45564726965",
             "BUILD_WORKFLOW_FILE": ".github/workflows/play-internal.yml",
-            "ARTIFACT_NAME": "verified-signed-aab-123",
+            "ARTIFACT_NAME": "focuslock-signed-release-123",
             "VERSION_CODE": "123",
             "VERSION_NAME": "1.0.0",
             "AAB_SHA256": "b" * 64,
