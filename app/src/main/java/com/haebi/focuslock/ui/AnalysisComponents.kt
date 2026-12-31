@@ -182,15 +182,15 @@ fun AnalysisCategorySummary(window: UsageWindow) {
                 val percent = if (window.totalForegroundMillis > 0L && rawMillis > 0L)
                     UsageMetrics.rawSharePercent(rawMillis, window.totalForegroundMillis) ?: 0
                     else UsageFormat.sharePercent(minutes, window.totalMinutes)
-                Triple(category, minutes, percent)
+                Triple(category, rawMillis.takeIf { it > 0L } ?: minutes * 60_000L, percent)
             }
             .sortedByDescending { it.second }
-        categories.forEach { (label, minutes, percent) ->
+        categories.forEach { (label, millis, percent) ->
             Column(verticalArrangement = Arrangement.spacedBy(FocusSpacing.xxs)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(label, style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        UsageFormat.minutesLabel(minutes) + " · " + percent + "%",
+                        UsageFormat.usageTimeLabel(UsageMetrics.roundedMinutes(millis), millis) + " · " + percent + "%",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -348,7 +348,7 @@ private fun AnalysisAppRow(
             )
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(UsageFormat.minutesLabel(app.minutes), style = MaterialTheme.typography.bodyMedium)
+            Text(UsageFormat.usageTimeLabel(app.minutes, app.foregroundMillis), style = MaterialTheme.typography.bodyMedium)
             Text(
                 percent.toString() + "%",
                 style = MaterialTheme.typography.labelSmall,

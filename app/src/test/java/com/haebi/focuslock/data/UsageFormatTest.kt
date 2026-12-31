@@ -18,6 +18,16 @@ class UsageFormatTest {
         assertEquals("0분", UsageFormat.usageTimeLabel(0, 0L))
     }
 
+    @Test fun shortSessionsKeepTheirSharesWhenMinuteLabelsRoundToOneOrZero() {
+        val durations = listOf(36_000L, 12_000L, 12_000L)
+        val total = UsageMetrics.totalMillis(durations)
+        assertEquals(listOf(60, 20, 20), durations.map { UsageMetrics.rawSharePercent(it, total) })
+        assertEquals(listOf("1분 미만", "1분 미만", "1분 미만"), durations.map {
+            UsageFormat.usageTimeLabel(UsageMetrics.roundedMinutes(it), it)
+        })
+        assertEquals("1분", UsageFormat.usageTimeLabel(UsageMetrics.roundedMinutes(total), total))
+    }
+
     @Test fun missingPreviousPeriodDoesNotInventComparison() {
         assertNull(UsageFormat.comparison(15, 0))
         assertEquals("이전 기간보다 15분 감소", UsageFormat.comparison(45, 60))

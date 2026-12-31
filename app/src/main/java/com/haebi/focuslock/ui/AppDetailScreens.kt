@@ -91,7 +91,7 @@ fun AppDetailScreen(
         }
         PeriodSelector(listOf("오늘", "7일", "30일"), period, onPeriod)
         FocusCard {
-            Metric(if (snapshot.window(period).apps.none { it.id == app.id }) "기록 미확인" else UsageFormat.minutesLabel(selectedApp.minutes), "${period} 사용")
+            Metric(if (snapshot.window(period).apps.none { it.id == app.id }) "기록 미확인" else UsageFormat.usageTimeLabel(selectedApp.minutes, selectedApp.foregroundMillis), "${period} 사용")
             if (goalMinutes != null && goalMinutes > 0) {
                 Text(
                     "일일 사용 목표 " + UsageFormat.minutesLabel(goalMinutes),

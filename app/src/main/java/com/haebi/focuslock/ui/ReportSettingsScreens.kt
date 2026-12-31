@@ -148,7 +148,7 @@ internal fun ReportScreen(state: UsageLoadState, excluded: Map<String, Boolean>,
                 SectionTitle("사용량 상위 앱")
                 if (visibleApps.isEmpty()) Text(if (selected.apps.isEmpty()) "선택 기간의 앱 사용 기록이 없습니다." else "분석 제외 설정으로 표시할 앱이 없습니다.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 visibleApps.take(5).forEachIndexed { index, app ->
-                    AppUsageRow(app, totalMinutes = selected.totalMinutes, onClick = { onApp(app, period) })
+                    AppUsageRow(app, selected.totalForegroundMillis) { onApp(app, period) }
                     if(index < minOf(5, visibleApps.size) - 1) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
