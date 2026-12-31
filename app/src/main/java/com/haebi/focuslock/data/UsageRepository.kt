@@ -93,6 +93,9 @@ object UsageFormat {
         else -> "${value / 60}시간 ${value % 60}분"
     }
 
+    fun usageTimeLabel(roundedMinutes: Int, foregroundMillis: Long): String =
+        if (foregroundMillis in 1L..<60_000L) "1분 미만" else minutesLabel(roundedMinutes)
+
     fun sharePercent(minutes: Int, total: Int): Int = if (total <= 0) 0 else
         (100.0 * minutes / total).roundToInt()
 

@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.haebi.focuslock.data.AppUsage
 import com.haebi.focuslock.data.UsageFormat
+import com.haebi.focuslock.data.UsageMetrics
 
 @Composable
 fun PageTitle(title: String, subtitle: String? = null, action: (@Composable () -> Unit)? = null) {
@@ -111,7 +112,7 @@ fun AppSymbol(app: AppUsage, size: Dp = 38.dp) {
 }
 
 @Composable
-fun AppUsageRow(app: AppUsage, goal: Int? = null, totalMinutes: Int = 0, onClick: () -> Unit) {
+fun AppUsageRow(app: AppUsage, totalForegroundMillis: Long, goal: Int? = null, onClick: () -> Unit) {
     val exceed = goal != null && app.minutes > goal
     Row(
         modifier = Modifier.fillMaxWidth().testTag("usage-row").heightIn(min = FocusSpacing.minTouchTarget).clickable(onClick = onClick).padding(vertical = FocusSpacing.xs),
@@ -124,8 +125,10 @@ fun AppUsageRow(app: AppUsage, goal: Int? = null, totalMinutes: Int = 0, onClick
             Text("${if (app.launches < 0) "실행 횟수 확인 불가" else "실행 ${app.launches}회"} · 마지막 사용 ${app.lastUsed}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(UsageFormat.minutesLabel(app.minutes), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Text("${UsageFormat.sharePercent(app.minutes, totalMinutes)}%", color = if (exceed) FocusColors.Red else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+            Text(UsageFormat.usageTimeLabel(app.minutes, app.foregroundMillis), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            UsageMetrics.rawSharePercent(app.foregroundMillis, totalForegroundMillis)?.let { percent ->
+                Text("$percent%", color = if (exceed) FocusColors.Red else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+            }
         }
         Icon(Icons.Outlined.ArrowForwardIos, null, modifier = Modifier.size(13.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }

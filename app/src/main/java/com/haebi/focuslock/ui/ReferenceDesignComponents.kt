@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.haebi.focuslock.data.AppUsage
 import com.haebi.focuslock.data.UsageFormat
+import com.haebi.focuslock.data.UsageMetrics
 
 @Composable
 internal fun ReferenceUsageSparkline(bars: List<AnalysisBar>, modifier: Modifier = Modifier) {
@@ -55,16 +56,22 @@ internal fun ReferenceUsageSparkline(bars: List<AnalysisBar>, modifier: Modifier
 }
 
 @Composable
-internal fun ReferenceRankRow(app: AppUsage, totalMinutes: Int, onClick: () -> Unit) {
+internal fun ReferenceRankRow(app: AppUsage, totalForegroundMillis: Long, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().testTag("usage-row").heightIn(min = FocusSpacing.minTouchTarget).clickable(onClick = onClick)
         .padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         InstalledAppIcon(app, 32.dp)
         Text(app.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
         Column(horizontalAlignment = Alignment.End) {
-            Text(UsageFormat.minutesLabel(app.minutes), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-            Text("${UsageFormat.sharePercent(app.minutes, totalMinutes)}%", style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                UsageFormat.usageTimeLabel(app.minutes, app.foregroundMillis),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            UsageMetrics.rawSharePercent(app.foregroundMillis, totalForegroundMillis)?.let { percent ->
+                Text("$percent%", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

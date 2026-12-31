@@ -62,7 +62,7 @@ fun HomeScreen(
 ) {
     val snapshot = (state as? UsageLoadState.Ready)?.snapshot
     val visibleApps = snapshot?.today?.apps.orEmpty().filter { excluded[it.id] != true }
-    val topApp = visibleApps.firstOrNull { it.minutes > 0 }
+    val topApp = visibleApps.firstOrNull { it.foregroundMillis > 0L || it.minutes > 0 }
     val todayInsights = snapshot?.let {
         UsageInsightPolicy.forPeriod(it, "오늘", excluded)
     }.orEmpty()
@@ -92,7 +92,8 @@ fun HomeScreen(
                     Text("오늘 사용 시간", style = MaterialTheme.typography.labelLarge)
                 }
                 Text(
-                    if (snapshot.today.apps.isEmpty()) "기록 미확인" else UsageFormat.minutesLabel(snapshot.today.totalMinutes),
+                    if (snapshot.today.apps.isEmpty()) "기록 미확인" else
+                        UsageFormat.usageTimeLabel(snapshot.today.totalMinutes, snapshot.today.totalForegroundMillis),
                     style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.Bold,
                 )
@@ -125,13 +126,13 @@ fun HomeScreen(
                     SectionTitle("많이 사용한 앱", "전체 보기", onAnalysis)
                     if (visibleApps.isEmpty()) {
                         Text(
-                            "표시할 앱이 없습니다. 제외 설정은 사용 분석에서 확인할 수 있습니다.",
+                            "표시할 앱이 없습니다. 설정의 숨긴 앱 관리에서 복원할 수 있습니다.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     visibleApps.take(3).forEachIndexed { index, app ->
-                        ReferenceRankRow(app, snapshot.today.totalMinutes) { onApp(app) }
+                        ReferenceRankRow(app, snapshot.today.totalForegroundMillis) { onApp(app) }
                         val goal = goals[app.id]
                         if (goal != null && goal > 0) {
                             Column(
@@ -205,7 +206,7 @@ fun HomeScreen(
             FocusCard {
                 SectionTitle("지난 7일 변화", "리포트 보기", onReport)
                 Text(
-                    if (snapshot.last7.apps.isEmpty()) "기록 미확인" else UsageFormat.minutesLabel(snapshot.last7.totalMinutes),
+                    if (snapshot.last7.apps.isEmpty()) "기록 미확인" else UsageFormat.usageTimeLabel(snapshot.last7.totalMinutes, snapshot.last7.totalForegroundMillis),
                     style = MaterialTheme.typography.titleLarge
                 )
                 Text(
@@ -243,7 +244,7 @@ private fun HomeGoalCard(
                 val limit = globalGoal.toLong() * 60_000L
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("${(millis.toDouble() / limit * 100).toInt()}%", style = MaterialTheme.typography.headlineMedium, color = if (millis > limit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary)
-                    Text(UsageFormat.minutesLabel(snapshot!!.today.totalMinutes) + " / " + UsageFormat.minutesLabel(globalGoal), style = MaterialTheme.typography.bodySmall)
+                    Text(UsageFormat.usageTimeLabel(snapshot!!.today.totalMinutes, millis) + " / " + UsageFormat.minutesLabel(globalGoal), style = MaterialTheme.typography.bodySmall)
                 }
                 ProgressBar((millis.toDouble() / limit).toFloat(), isWarning = millis > limit)
                 Text(if (millis > limit) "관측 사용량이 전체 목표를 초과했습니다." else "오늘은 진행 중입니다.",
@@ -299,7 +300,7 @@ fun AnalysisScreen(
                     InfoState("사용 기록 없음", "선택한 기간에 Android가 제공하는 앱 사용 기록이 없습니다.", "새로고침", onRefresh)
                 } else {
                     FocusCard(contentPadding = 12.dp, contentSpacing = 6.dp) {
-                        Metric(UsageFormat.minutesLabel(selected.totalMinutes), "총 사용 시간")
+                        Metric(UsageFormat.usageTimeLabel(selected.totalMinutes, selected.totalForegroundMillis), "총 사용 시간")
                         ReferenceMeasurementNote(
                             summary = if (period == "오늘") "오늘 진행 중 · 어제와 직접 비교하지 않음" else UsageComparisonPolicy.summary(snapshot, period),
                             detail = if (period == "오늘") UsageComparisonPolicy.foregroundNotice else UsageComparisonPolicy.partialTodayNotice + "\n" + UsageComparisonPolicy.foregroundNotice,

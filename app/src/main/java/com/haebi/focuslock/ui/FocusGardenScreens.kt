@@ -40,7 +40,9 @@ fun FocusSetupScreen(
     availableApps: List<AppUsage>,
     selectedDistractionIds: Set<String>,
     onDistractionChange: (String, Boolean) -> Unit,
-    usageAccessGranted: Boolean
+    usageAccessGranted: Boolean,
+    completionNotificationsAllowed: Boolean,
+    onCompletionNotificationSettings: () -> Unit
 ) {
     var mode by rememberSaveable { mutableStateOf("25분") }
     var customMinutes by rememberSaveable { mutableIntStateOf(45) }
@@ -84,11 +86,25 @@ fun FocusSetupScreen(
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             )
         }
+        if (duration > 0) {
+            FocusCard(contentPadding = 12.dp, contentSpacing = 6.dp) {
+                SectionTitle("타이머 완료 알림")
+                Text(
+                    if (completionNotificationsAllowed) "화면이 꺼져도 완료를 알립니다. 절전 상태에서는 알림이 늦어질 수 있습니다."
+                    else "알림을 허용하면 화면이 꺼진 상태에서도 완료를 알 수 있습니다. 절전 상태에서는 알림이 늦어질 수 있습니다.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (!completionNotificationsAllowed) {
+                    TextButton(onClick = onCompletionNotificationSettings) { Text("완료 알림 설정") }
+                }
+            }
+        }
         FocusCard(contentPadding = 12.dp, contentSpacing = 6.dp) {
-            SectionTitle("집중 중 사용 기록")
+            SectionTitle("방해 앱 관리")
             Text("방해 앱 ${selectedDistractions}개 선택됨", fontWeight = FontWeight.Medium)
             Text(
-                "관리 대상 선택만 지원합니다. 실제 사용 감지나 강제 차단은 지원하지 않습니다.",
+                "집중할 때 피하고 싶은 앱 목록을 저장합니다. 선택한 앱의 사용 감지나 자동 차단은 지원하지 않습니다.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall
             )

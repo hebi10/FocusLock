@@ -5,7 +5,6 @@ import com.haebi.focuslock.update.PlayUpdateDialog
 import android.os.SystemClock
 import android.Manifest
 import android.os.Build
-import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
@@ -33,6 +32,8 @@ import com.haebi.focuslock.data.AppUsage
 import com.haebi.focuslock.data.UsageRepository
 import com.haebi.focuslock.data.UsageLoadState
 import com.haebi.focuslock.data.UsageSnapshot
+import com.haebi.focuslock.data.FocusCompletionAlarm
+import com.haebi.focuslock.data.FocusFinish
 import com.haebi.focuslock.data.FocusSessionEntity
 import com.haebi.focuslock.data.FocusSessionStatus
 import com.haebi.focuslock.data.FocusSessionStore
@@ -78,9 +79,49 @@ fun FocusLockApp(goalAlertTarget: String? = null, onGoalAlertHandled: () -> Unit
     var goalSettingsVersion by remember { mutableIntStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
     var reloadToken by remember { mutableIntStateOf(0) }
+    val snackbar = remember { SnackbarHostState() }
+    var goalPermissionPending by rememberSaveable { mutableStateOf(false) }
+
+    fun showGoalSaved(alerts: Boolean) {
+        val usageAllowed = hasUsageAccess(context)
+        var availability = goalNotificationAvailability(context)
+        if (alerts && usageAllowed && availability == GoalNotificationAvailability.CHANNEL_MISSING) {
+            GoalAlerts.ensureChannel(context)
+            availability = goalNotificationAvailability(context)
+        }
+        val action: (() -> Unit)? = when {
+            !alerts -> null
+            !usageAllowed -> { { openUsageSettings(context) } }
+            availability == GoalNotificationAvailability.CHANNEL_BLOCKED -> { { openGoalChannelSettings(context) } }
+            availability != GoalNotificationAvailability.READY -> { { openNotificationSettings(context) } }
+            else -> null
+        }
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            if (snackbar.showSnackbar(
+                goalSavedMessage(alerts, usageAllowed, availability),
+                actionLabel = if (action == null) null else "설정 열기",
+                duration = SnackbarDuration.Long
+            ) == SnackbarResult.ActionPerformed) action?.invoke()
+        }
+    }
+
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         goalSettingsVersion++
         reloadToken++
+        if (goalPermissionPending) {
+            goalPermissionPending = false
+            showGoalSaved(alerts = true)
+        }
+    }
+
+    fun confirmGoalSaved(alerts: Boolean) {
+        if (alerts && hasUsageAccess(context) && Build.VERSION.SDK_INT >= 33 && !hasNotificationAccess(context)) {
+            goalPermissionPending = true
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            showGoalSaved(alerts)
+        }
     }
     var usageAccessGranted by remember { mutableStateOf(hasUsageAccess(context)) }
     var usageState by remember { mutableStateOf<UsageLoadState>(if (usageAccessGranted) UsageLoadState.Loading else UsageLoadState.PermissionRequired) }
@@ -252,6 +293,7 @@ fun FocusLockApp(goalAlertTarget: String? = null, onGoalAlertHandled: () -> Unit
         val recovered = withContext(Dispatchers.IO) { focusStore.restore() }
         refreshFocusMetrics()
         recovered.session?.let {
+            FocusCompletionAlarm.schedule(context, it)
             applySession(it)
             focusRestoreMessage = recovered.pausedByRestart
         } ?: run {
@@ -305,6 +347,11 @@ fun FocusLockApp(goalAlertTarget: String? = null, onGoalAlertHandled: () -> Unit
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    fun setAppHidden(id: String, hidden: Boolean) {
+        excluded[id] = hidden
+        prefs.edit().putBoolean("excluded.$id", hidden).apply()
+    }
+
     fun goMain(destination: MainTab) {
         if (dataBusy) return
         detail = ""
@@ -321,11 +368,12 @@ fun FocusLockApp(goalAlertTarget: String? = null, onGoalAlertHandled: () -> Unit
         onboarding = -1
     }
     fun startFocus(minutes: Int) {
-        if (dataBusy || startInProgress || focusSessionId != null) return
+        if (dataBusy || !focusRestored || startInProgress || focusSessionId != null) return
         startInProgress = true
         scope.launch {
             try {
                 val saved = withContext(Dispatchers.IO) { focusStore.start(minutes) }
+                FocusCompletionAlarm.schedule(context, saved)
                 applySession(saved)
                 completed = false
                 resultExperience = 0
@@ -341,6 +389,18 @@ fun FocusLockApp(goalAlertTarget: String? = null, onGoalAlertHandled: () -> Unit
         }
     }
 
+    suspend fun applyFocusFinish(result: FocusFinish) {
+        FocusCompletionAlarm.cancel(context, result.session.id)
+        completed = result.reward != null
+        resultExperience = result.reward?.experience ?: 0
+        resultPoints = result.reward?.points ?: 0
+        elapsedSeconds = result.session.elapsedSeconds
+        focusSessionId = null
+        focusPhase = "result"
+        stopConfirm = false
+        refreshFocusMetrics()
+    }
+
     fun finishFocus(onlyIfDue: Boolean = false) {
         val id = focusSessionId ?: return
         if (finishInProgress || pauseInProgress) return
@@ -348,14 +408,7 @@ fun FocusLockApp(goalAlertTarget: String? = null, onGoalAlertHandled: () -> Unit
         scope.launch {
             try {
                 val result = withContext(Dispatchers.IO) { focusStore.finish(id, onlyIfDue) } ?: return@launch
-                completed = result.reward != null
-                resultExperience = result.reward?.experience ?: 0
-                resultPoints = result.reward?.points ?: 0
-                elapsedSeconds = result.session.elapsedSeconds
-                refreshFocusMetrics()
-                focusSessionId = null
-                focusPhase = "result"
-                stopConfirm = false
+                applyFocusFinish(result)
             } finally {
                 finishInProgress = false
             }
@@ -415,6 +468,7 @@ fun FocusLockApp(goalAlertTarget: String? = null, onGoalAlertHandled: () -> Unit
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = WindowInsets.safeDrawing,
+            snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
                 if (!immersive) {
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
@@ -462,11 +516,13 @@ fun FocusLockApp(goalAlertTarget: String? = null, onGoalAlertHandled: () -> Unit
                     onboarding == 1 -> OnboardingPermission(
                         permissionGranted = usageAccessGranted,
                         onOpenSettings = { openUsageSettings(context) },
-                        onNext = { onboarding = 2 }
+                        onNext = { onboarding = 2 },
+                        onSkip = { endOnboarding(); goMain(MainTab.HOME) }
                     )
                     onboarding == 2 -> OnboardingGoal(
                         apps = usageSnapshot?.today?.apps?.takeIf { it.isNotEmpty() }
                             ?: usageSnapshot?.last7?.apps.orEmpty(),
+                        searchApps = usageSnapshot?.last7?.apps.orEmpty(),
                         goals = goals,
                         usageState = usageState,
                         sourceLabel = if (usageSnapshot?.today?.apps.isNullOrEmpty()) "최근 7일 사용한 앱" else "오늘 사용한 앱",
@@ -488,8 +544,17 @@ fun FocusLockApp(goalAlertTarget: String? = null, onGoalAlertHandled: () -> Unit
                                     try {
                                         val changed = withContext(Dispatchers.IO) { focusStore.togglePause(id) }
                                         if (changed != null && focusSessionId == id) {
-                                            applySession(changed)
-                                            focusRestoreMessage = false
+                                            when (changed.status) {
+                                                FocusSessionStatus.RUNNING, FocusSessionStatus.PAUSED -> {
+                                                    FocusCompletionAlarm.schedule(context, changed)
+                                                    applySession(changed)
+                                                    focusRestoreMessage = false
+                                                }
+                                                else -> {
+                                                    val result = withContext(Dispatchers.IO) { focusStore.finish(id) }
+                                                    if (result != null) applyFocusFinish(result)
+                                                }
+                                            }
                                         }
                                     } finally {
                                         pauseInProgress = false
@@ -525,7 +590,7 @@ fun FocusLockApp(goalAlertTarget: String? = null, onGoalAlertHandled: () -> Unit
                             openInstalledAppInfo(context, displayedAppRecord.packageName)
                         },
                         onDistraction = { distraction[selectedAppId] = it; prefs.edit().putBoolean("distraction.$selectedAppId", it).apply() },
-                        onExcluded = { excluded[selectedAppId] = it; prefs.edit().putBoolean("excluded.$selectedAppId", it).apply() }
+                        onExcluded = { setAppHidden(selectedAppId, it) }
                     )
                     detail == "app" -> when (usageState) {
                         UsageLoadState.PermissionRequired -> InfoState("사용 정보 접근 필요", "권한이 없으므로 이전 사용 기록도 표시하지 않습니다.", "권한 설정 열기", { openUsageSettings(context) })
@@ -558,8 +623,7 @@ fun FocusLockApp(goalAlertTarget: String? = null, onGoalAlertHandled: () -> Unit
                             globalGoal = minutes
                             globalAlerts = enabled
                             goalSettingsVersion++
-                            if (enabled && Build.VERSION.SDK_INT >= 33 && !hasNotificationAccess(context))
-                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            if (minutes > 0) confirmGoalSaved(enabled)
                         },
                         onEditApp = { goalSheetId = it },
                         onAnalysis = { goMain(MainTab.ANALYSIS) }
@@ -627,6 +691,12 @@ fun FocusLockApp(goalAlertTarget: String? = null, onGoalAlertHandled: () -> Unit
                                 }
                             }
                         }
+                    )
+                    detail == "hidden-apps" -> HiddenAppsScreen(
+                        ids = excluded.filterValues { it }.keys.sorted(),
+                        savedLabelFor = { id -> prefs.getString("goal_label.$id", null) },
+                        onBack = { detail = "" },
+                        onRestore = { id -> setAppHidden(id, false) }
                     )
                     detail == "permissions" -> key(reloadToken) { PermissionManagementScreen(
                         onBack = {detail = ""},
@@ -697,7 +767,11 @@ fun FocusLockApp(goalAlertTarget: String? = null, onGoalAlertHandled: () -> Unit
                                         distraction[id] = selected
                                         prefs.edit().putBoolean("distraction.$id", selected).apply()
                                     },
-                                    usageAccessGranted = usageAccessGranted
+                                    usageAccessGranted = usageAccessGranted,
+                                    completionNotificationsAllowed = remember(reloadToken) {
+                                        FocusCompletionAlarm.notificationsAllowed(context)
+                                    },
+                                    onCompletionNotificationSettings = { openFocusCompletionSettings(context) }
                                 )
                             }
                         }
@@ -707,7 +781,8 @@ fun FocusLockApp(goalAlertTarget: String? = null, onGoalAlertHandled: () -> Unit
                             onPermissions = {detail="permissions"},
                             onInfo = {showInfo=true},
                             onGoals = {detail="goals"},
-                            onLocalData = { dataMessage = ""; detail = "local-data" }
+                            onLocalData = { dataMessage = ""; detail = "local-data" },
+                            onHiddenApps = { detail = "hidden-apps" }
                         )
                     }
                 }
@@ -725,8 +800,8 @@ fun FocusLockApp(goalAlertTarget: String? = null, onGoalAlertHandled: () -> Unit
             if (app != null) GoalSheet(
                 app=app,
                 current=goals[app.id] ?: 60,
-                initialWarn80=warningAt80[app.id] ?: true,
-                initialWarn100=warningAt100[app.id] ?: true,
+                initialWarn80 = warningAt80[app.id] ?: ((goals[app.id] ?: 0) > 0),
+                initialWarn100 = warningAt100[app.id] ?: ((goals[app.id] ?: 0) > 0),
                 initialDays=goalDays[app.id]
                     ?: GoalDayPolicy.fromLegacyEveryday(everydayGoal[app.id] ?: true),
                 onSave = { minutes, warn80, warn100, days ->
@@ -748,9 +823,7 @@ fun FocusLockApp(goalAlertTarget: String? = null, onGoalAlertHandled: () -> Unit
                         .apply()
                     goalSettingsVersion++
                     goalSheetId = ""
-                    if (normalizedDays != GoalDayPolicy.NONE && (warn80 || warn100) && Build.VERSION.SDK_INT >= 33 &&
-                        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                    ) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    confirmGoalSaved(normalizedDays != GoalDayPolicy.NONE && (warn80 || warn100))
                 },
                 onClear = {
                     goals.remove(app.id)

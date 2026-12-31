@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Process
 import android.provider.Settings
 import android.widget.Toast
+import com.haebi.focuslock.data.FocusCompletionAlarm
 import com.haebi.focuslock.data.GoalAlerts
 
 fun hasUsageAccess(context: Context): Boolean = try {
@@ -42,6 +43,23 @@ internal fun goalNotificationAvailability(context: Context): GoalNotificationAva
         manager.getNotificationChannel(GoalAlerts.CHANNEL)?.importance)
 } catch (_: RuntimeException) { GoalNotificationAvailability.UNKNOWN }
 
+internal fun goalSavedMessage(
+    alerts: Boolean,
+    usageAllowed: Boolean,
+    availability: GoalNotificationAvailability
+): String {
+    val status = when {
+        !alerts -> "알림은 꺼져 있습니다."
+        !usageAllowed -> "알림을 받으려면 사용 정보 접근이 필요합니다."
+        availability == GoalNotificationAvailability.READY -> "알림을 받을 수 있습니다."
+        availability == GoalNotificationAvailability.RUNTIME_DENIED -> "Android 알림 권한이 꺼져 있습니다."
+        availability == GoalNotificationAvailability.APP_BLOCKED -> "FocusLock 알림이 차단되어 있습니다."
+        availability == GoalNotificationAvailability.CHANNEL_BLOCKED -> "목표 알림 채널이 차단되어 있습니다."
+        else -> "알림 상태를 확인할 수 없습니다."
+    }
+    return "목표를 저장했습니다. $status"
+}
+
 private fun openSettingsSafely(context: Context, vararg intents: Intent) {
     for (intent in intents) {
         try {
@@ -66,11 +84,23 @@ fun openUsageSettings(context: Context) =
 fun openNotificationSettings(context: Context) =
     openSettingsSafely(context, appNotifications(context), appInfo(context), Intent(Settings.ACTION_SETTINGS))
 
-internal fun openGoalChannelSettings(context: Context) =
+private fun openChannelSettings(context: Context, channel: String) =
     openSettingsSafely(context, Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
         .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-        .putExtra(Settings.EXTRA_CHANNEL_ID, GoalAlerts.CHANNEL),
+        .putExtra(Settings.EXTRA_CHANNEL_ID, channel),
         appNotifications(context), appInfo(context), Intent(Settings.ACTION_SETTINGS))
+
+internal fun openGoalChannelSettings(context: Context) = openChannelSettings(context, GoalAlerts.CHANNEL)
+
+internal fun openFocusCompletionSettings(context: Context) {
+    FocusCompletionAlarm.ensureChannel(context)
+    val manager = context.getSystemService(NotificationManager::class.java)
+    if (!hasNotificationAccess(context) || manager?.areNotificationsEnabled() != true) {
+        openNotificationSettings(context)
+    } else {
+        openChannelSettings(context, FocusCompletionAlarm.CHANNEL)
+    }
+}
 
 fun openInstalledAppInfo(context: Context, packageName: String?) =
     openSettingsSafely(context, if (packageName.isNullOrBlank()) Intent(Settings.ACTION_SETTINGS)

@@ -91,7 +91,7 @@ fun AppDetailScreen(
         }
         PeriodSelector(listOf("오늘", "7일", "30일"), period, onPeriod)
         FocusCard {
-            Metric(if (snapshot.window(period).apps.none { it.id == app.id }) "기록 미확인" else UsageFormat.minutesLabel(selectedApp.minutes), "${period} 사용")
+            Metric(if (snapshot.window(period).apps.none { it.id == app.id }) "기록 미확인" else UsageFormat.usageTimeLabel(selectedApp.minutes, selectedApp.foregroundMillis), "${period} 사용")
             if (goalMinutes != null && goalMinutes > 0) {
                 Text(
                     "일일 사용 목표 " + UsageFormat.minutesLabel(goalMinutes),
@@ -153,7 +153,9 @@ fun AppDetailScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
-                AppDetailHistoryChart(values, snapshot.window(period).startDate)
+                AppDetailHistoryChart(
+                    values, snapshot.window(period).startDate, snapshot.appDailyForegroundMillis[app.id].orEmpty()
+                )
                 Text("—는 앱 사용 기록 미확인입니다.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -217,15 +219,15 @@ fun AppDetailScreen(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("집중 방해 앱", fontWeight = FontWeight.Medium)
-                    Text("집중 중 사용 기록 대상으로 지정 · 자동 차단 없음", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("집중 화면의 방해 앱 목록에 추가", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = isDistraction, onCheckedChange = onDistraction)
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("분석에서 제외", fontWeight = FontWeight.Medium)
-                    Text("앱 목록에서 숨기며 총 사용 시간에는 포함합니다.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("앱 목록에서 숨기기", fontWeight = FontWeight.Medium)
+                    Text("홈·사용 분석·리포트 목록에서 숨깁니다. 총 사용 시간에는 포함되며 설정에서 복원할 수 있습니다.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = isExcluded, onCheckedChange = onExcluded)
             }
@@ -234,14 +236,21 @@ fun AppDetailScreen(
 }
 
 @Composable
-private fun AppDetailHistoryChart(values: List<Int?>, startDate: LocalDate) {
+private fun AppDetailHistoryChart(
+    values: List<Int?>,
+    startDate: LocalDate,
+    dailyMillis: Map<LocalDate, Long>
+) {
+    fun dayLabel(date: LocalDate, minutes: Int?): String =
+        minutes?.let { UsageFormat.usageTimeLabel(it, dailyMillis[date] ?: 0L) } ?: "기록 미확인"
+
     var savedIndex by rememberSaveable(startDate.toString(), values.size) { mutableIntStateOf(values.lastIndex) }
     if (values.isEmpty()) return
     val selectedIndex = ChartSelectionPolicy.index(values.size, savedIndex)
     val maximum = values.filterNotNull().maxOrNull()?.coerceAtLeast(1) ?: 1
     val selectedDate = startDate.plusDays(selectedIndex.toLong())
     Text(
-        "${selectedDate.format(DateTimeFormatter.ofPattern("M월 d일", Locale.KOREAN))} · ${values[selectedIndex]?.let(UsageFormat::minutesLabel) ?: "기록 미확인"}",
+        "${selectedDate.format(DateTimeFormatter.ofPattern("M월 d일", Locale.KOREAN))} · ${dayLabel(selectedDate, values[selectedIndex])}",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.testTag("app-history-selected")
@@ -264,7 +273,7 @@ private fun AppDetailHistoryChart(values: List<Int?>, startDate: LocalDate) {
                     .semantics {
                         this.selected = selectedIndex == index
                         contentDescription =
-                            "${date.format(DateTimeFormatter.ofPattern("M월 d일 EEEE", Locale.KOREAN))}, ${minutes?.let(UsageFormat::minutesLabel) ?: "기록 미확인"}"
+                            "${date.format(DateTimeFormatter.ofPattern("M월 d일 EEEE", Locale.KOREAN))}, ${dayLabel(date, minutes)}"
                     },
                 verticalArrangement = Arrangement.spacedBy(FocusSpacing.xs),
                 horizontalAlignment = Alignment.CenterHorizontally

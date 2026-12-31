@@ -106,6 +106,20 @@ class AnalysisModelsTest {
         assertNull(AnalysisModels.bars(snapshot.copy(hourlyToday = null), "오늘"))
     }
     @Test
+    fun dailyLabelsUseObservedMillisecondsBeforeRounding() {
+        val yesterday = today.minusDays(1)
+        val data = snapshot.copy(
+            daily7 = listOf(0, 0, 0, 0, 0, 0, 1),
+            coverage = UsageCoverage(setOf(yesterday, today)),
+            dailyForegroundMillis = mapOf(yesterday to 12_000L, today to 36_000L)
+        )
+        val bars = AnalysisModels.bars(data, "7일")!!
+        assertEquals("기록 미확인", bars[4].valueLabel)
+        assertEquals("1분 미만", bars[5].valueLabel)
+        assertEquals("1분 미만", bars[6].valueLabel)
+    }
+
+    @Test
     fun missingDatesAndHoursAreNotShownAsZero() {
         val recorded = snapshot.copy(
             daily7 = listOf(0, 0, 8, 0, 0, 0, 14),
