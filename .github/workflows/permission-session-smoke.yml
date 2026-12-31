@@ -1,0 +1,69 @@
+name: FocusLock focused permission and session QA
+
+on:
+  pull_request:
+    paths:
+      - 'app/src/main/AndroidManifest.xml'
+      - 'app/src/main/java/com/haebi/focuslock/data/Usage*.kt'
+      - 'app/src/main/java/com/haebi/focuslock/data/AppPermissionRepository.kt'
+      - 'app/src/main/java/com/haebi/focuslock/ui/PermissionUtils.kt'
+      - 'app/src/main/java/com/haebi/focuslock/data/Focus*.kt'
+      - 'app/src/main/java/com/haebi/focuslock/data/GoalAlert*.kt'
+      - 'app/src/main/java/com/haebi/focuslock/ui/FocusGarden*.kt'
+      - 'app/src/main/java/com/haebi/focuslock/MainActivity.kt'
+      - 'scripts/run-emulator-qa.sh'
+      - 'scripts/qa/verify_instrumentation.py'
+      - '.github/workflows/permission-session-smoke.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: focuslock-permissions-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  permission-session:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '13114758'
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - name: Install SDK
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.0'
+      - name: Build app and UI tests
+        run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Check denied and granted usage, notification targets and session recovery
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash scripts/run-emulator-qa.sh --risk-smoke
+      - name: Preserve focused instrumentation results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: focuslock-permission-session-results
+          path: captures/
+          if-no-files-found: error
+          retention-days: 14

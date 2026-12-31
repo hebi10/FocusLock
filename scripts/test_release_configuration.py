@@ -33,6 +33,17 @@ class ReleaseConfigurationTests(unittest.TestCase):
         release = (ROOT / '.github/workflows/release-build.yml').read_text()
         self.assertIn('REQUIRED_CI_JSON: \'["Android CI","Android full-screen emulator QA"]\'', release)
 
+    def test_targeted_smoke_and_manual_choices(self):
+        smoke = (ROOT / ".github/workflows/permission-session-smoke.yml").read_text()
+        for expected in ["data/Usage*.kt", "ui/PermissionUtils.kt", "data/Focus*.kt",
+                         "data/GoalAlert*.kt", "AndroidManifest.xml", "--risk-smoke"]:
+            self.assertIn(expected, smoke)
+        self.assertNotIn("docs/", smoke)
+        choices = (ROOT / ".github/workflows/play-internal.yml").read_text().split("      mode:", 1)[1].split("      version_code:", 1)[0]
+        self.assertIn("options: [check, build, icon]", choices)
+        self.assertIn("play-internal-release.yml", choices)
+        self.assertIn("play-closed-release.yml", choices)
+
     def test_gradle_preserves_version_and_requires_existing_release_signer(self):
         gradle = (ROOT / 'app/build.gradle.kts').read_text()
         self.assertIn('versionName = "0.3.0"', gradle)

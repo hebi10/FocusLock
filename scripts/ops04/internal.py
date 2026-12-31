@@ -66,6 +66,7 @@ def guard():
             and int(run_id) <= 9223372036854775807, "Invalid source run ID")
     require(bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{1,160}", artifact)), "Invalid artifact name")
     require(bool(re.fullmatch(r"[1-9][0-9]{0,9}", version)) and int(version) <= 2100000000, "Invalid version code")
+    require(artifact == f"focuslock-signed-release-{version}", "Expected FocusLock artifact for the requested version")
     require(bool(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-.][A-Za-z0-9]+)*", release_name)), "Invalid version name")
     require(bool(re.fullmatch("[0-9a-f]{64}", env.get("AAB_SHA256", ""))), "Expected AAB SHA-256 required")
     require(mode in {"check", "publish"}, "Unsupported operation")

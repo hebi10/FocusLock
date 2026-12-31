@@ -28,13 +28,13 @@ on:
         required: true
         default: false
       mode:
-        description: 'check = Play access; icon = icon; build = AAB; initialize = draft; deploy = internal; closed = promote latest completed internal to closed'
+        description: 'check · 접근 확인 / build · 서명 빌드 / icon · 아이콘. 내부 제출은 play-internal-release.yml, 비공개 승격은 play-closed-release.yml'
         required: true
         type: choice
         default: check
-        options: [check, icon, build, initialize, deploy, closed]
+        options: [check, build, icon]
       version_code:
-        description: 'Build-only versionCode (minimum/default 1); deploy allocates above all Play artifacts'
+        description: 'Build-only versionCode (minimum/default 1)'
         type: string
         default: '1'
       release_status:
